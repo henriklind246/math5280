@@ -509,8 +509,9 @@ def report(args):
           "- The pin forces and bearing pressures are proportional to F_p, so for one geometry and pair of angles the "
           "solution scales linearly with F_p; the load cases of a geometry differ in shape only through theta_p and "
           "theta_d.",
-          "- The peak von Mises stress carries about 1-3% discretisation scatter at the dataset mesh resolution "
-          "(mesh_convergence.py, measured on three designs only); *stress jump at the peak* is a per-sample "
+          "- The peak von Mises stress converges less regularly than the fields; the measured errors of "
+          "every quantity at the dataset mesh resolution are in data/bellcrank_convergence/convergence_table.md "
+          "(mesh_convergence.py). *stress jump at the peak* is a per-sample "
           "indicator of how well the mesh resolves the peak, not a calibrated error.",
           "- Split train/validation/test by geometry (whole sample files), never by load case."]
     (args.dataset / "results_summary.md").write_text("\n".join(md) + "\n")

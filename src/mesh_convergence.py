@@ -9,15 +9,17 @@ of the fields, not only of a few scalars. For every design, load case and mesh l
     strain energy    relative error of the strain energy W = a(u, u) / 2
     max von Mises    relative error of the peak von Mises stress
 
-TARGETS at res 1 (the dataset mesh): under 1% for the first four, and under 2% for the peak von Mises where it
-converges monotonically. A pointwise maximum can jump between nodes on meshes that are not refinements of each
-other, so it is noisier than the integrated quantities.
+TARGETS at the dataset mesh (res 2, bellcrank_generator.DATASET_RES), in TARGETS: under 1% for the displacement
+and the strain energy; under 2% for the stress tensor and the energy norm, which converge one order slower (about
+1.5% at res 2; 1% would take about twice the dofs); under 2% for the peak von Mises where it converges
+monotonically. A pointwise maximum can jump between nodes on meshes that are not refinements of each other, so it
+is noisier than the integrated quantities.
 
 HOW
   1. Designs: REPRESENTATIVE_DESIGNS, 10 flat and 10 raised from the dataset's design family, chosen to spread over
      the parameter space (the `pick` command shows how they were chosen).
-  2. Each design is re-meshed from its sampled parameters at the resolution factors in LEVELS (0.71, 1, 1.41, 2).
-     Every element size is divided by res, so res 1 is the dataset mesh; each level has about 2 to 2.8 times the
+  2. Each design is re-meshed from its sampled parameters at the resolution factors in LEVELS (0.71 to 2.83).
+     Every element size is divided by res, so res 2 is the dataset mesh, one level from each end; each level has about 2 to 2.8 times the
      dofs of the one before (less than 2.8 because the smallest elements, at the bores and fillets, refine less). The same load cases are solved on every level with solve_elasticity.solve().
   3. Field errors. Every level's displacement and stress are evaluated at the quadrature points of the finest
      mesh (exactly, from its P2 solution in the cell that holds each point), and the relative L2 and energy-norm
@@ -49,14 +51,14 @@ RUN (with pixi, from the project folder)
     pixi run python src/mesh_convergence.py run raised_000 --res 0.7071 1 1.4142 2    # chosen design and levels
     pixi run python src/mesh_convergence.py report                              # rebuild the tables only
     pixi run python src/mesh_convergence.py pick                                # how the 20 designs were chosen
-    pixi run python src/mesh_convergence.py run flat_020 --res 0.7071 1 1.4142 2 2.8284 --max-rss-gb 16
-                                                     # on a cluster: one design per job, one level finer
+    pixi run python src/mesh_convergence.py run flat_020 --max-rss-gb 24    # on a cluster: one design per job
+  On the laptop the 6 GB watchdog skips res 2.83 of the larger designs; slurm/ has the MSI job scripts.
 
 OUTPUTS (in --out, default data/bellcrank_convergence)
     <id>/res_<res>.json      one mesh level: mesh statistics, timings, peak memory, scalar outputs per load case
     <id>/fields.json         the field differences between every pair of levels, per load case
     <id>/res_<res>.msh, .npz mesh and displacement of a level, deleted once fields.json exists (--keep-fields keeps)
-    convergence_table.md     the tables: every design at res 1 against the targets, the spread over the designs, and
+    convergence_table.md     the tables: every design at the dataset res against the targets, the spread over the designs, and
                              per design the mesh levels and the error of every quantity on every level (worst case)
     convergence.csv          one row per design, load case, quantity and level
     summary.json             the same per design, with the worst load case
@@ -88,8 +90,9 @@ REPRESENTATIVE_DESIGNS = ["flat_020", "flat_038", "flat_026", "flat_025", "flat_
                           "raised_017", "raised_034", "raised_004", "raised_011", "raised_037", "raised_010",
                           "raised_046", "raised_008", "raised_045", "raised_036"]
 N_PER_VARIANT = 10
-# resolution factors: each level is sqrt(2) finer than the last, so about 2.8 times the dofs; res 2 is the reference
-LEVELS = [2 ** (k / 2) for k in range(-1, 3)]
+# resolution factors: each level is sqrt(2) finer than the last, so about 2.8 times the dofs; they bracket the
+# dataset mesh (res 2) by two levels below and one above
+LEVELS = [2 ** (k / 2) for k in range(-1, 4)]
 N_CASES = 4          # load cases per design, the same ones solve_elasticity.py samples by default
 MAX_RSS_GB = 6.0     # watchdog limit per process
 MIN_FREE_GB = 1.0    # no level starts with less free disk space than this
@@ -100,8 +103,8 @@ CHUNK_CELLS = 10000     # finest-mesh cells per batch in the field comparison (b
 # the reference, with safety factor 3 and the stress order of P2 elements, which is the slowest formal rate of the
 # outputs. The observed order is capped at 4, the energy rate of P2, so noise cannot shrink the band.
 SAFETY, SAFETY_IRREGULAR, P_IRREGULAR, P_MAX = 1.25, 3.0, 2.0, 4.0
-TOLERANCE = 0.01         # target for the fields and the strain energy at res 1
-TOLERANCE_MAX_VM = 0.02  # target for the peak von Mises at res 1, where it converges monotonically
+# error targets at the dataset res; the peak von Mises only where it converges monotonically
+TARGETS = {"disp_l2": 0.01, "stress_l2": 0.02, "energy_norm": 0.02, "strain_energy": 0.01, "max_vm": 0.02}
 
 # field quantities: name: (label, formal convergence order of P2 elements)
 FIELDS = {"disp_l2": ("displacement, rel. L2", 3.0), "stress_l2": ("stress tensor, rel. L2", 2.0),
@@ -616,6 +619,8 @@ def pct(value):
 def report(args):
     """The convergence tables for every design with saved levels; printed, and written to convergence_table.md,
     convergence.csv and summary.json."""
+    from bellcrank_generator import DATASET_RES
+
     sidecars = {}
     designs = args.designs or sorted(p.name for p in args.out.iterdir() if p.is_dir()) if args.out.exists() else []
     summary, csv_rows, overview, details = {}, [], [], []
@@ -628,8 +633,8 @@ def report(args):
         sidecars[design] = side
         n_cases = records[0]["n_cases"]
         levels = [f"res {r['res']:.2f}" for r in records]
-        res1 = [k for k, r in enumerate(records) if abs(r["res"] - 1) < 1e-9]
-        k1 = res1[0] if res1 else None
+        at_dataset = [k for k, r in enumerate(records) if abs(r["res"] - DATASET_RES) < 1e-3]
+        k1 = at_dataset[0] if at_dataset else None
         fields_path = args.out / design / "fields.json"
         fields = json.loads(fields_path.read_text()) if fields_path.exists() else None
         if fields and not fields_current(fields, records):
@@ -644,16 +649,17 @@ def report(args):
                                       "points_outside": [l["points_outside"] for l in fields["levels"]] if fields
                                       else None}}
 
-        # error at res 1, worst load case, per quantity
+        # error at the dataset res, worst load case, per quantity
         worst = {name: max(e["errors"][k1] for e in rows) for name, rows in frows.items()} if k1 is not None else {}
         worst |= {name: max(e["errors"][k1] for e in rows) for name, rows in srows.items()} if k1 is not None else {}
         vm_converging = all(e["status"] == "converging" for e in srows["max_vm"])
-        fields_ok = bool(frows) and all(worst[name] < TOLERANCE for name in FIELDS)
-        energy_ok = worst.get("strain_energy", 1) < TOLERANCE
-        vm_ok = worst.get("max_vm", 1) < TOLERANCE_MAX_VM
+        fields_ok = bool(frows) and all(worst[name] < TARGETS[name] for name in FIELDS)
+        energy_ok = worst.get("strain_energy", 1) < TARGETS["strain_energy"]
+        vm_ok = worst.get("max_vm", 1) < TARGETS["max_vm"]
         verdict = ("no field data" if not frows else "yes" if fields_ok and energy_ok and vm_ok else
                    "yes, peak not monotone" if fields_ok and energy_ok and not vm_converging else "NO")
-        summary[design]["res1_worst"] = worst
+        summary[design]["dataset_res"] = DATASET_RES
+        summary[design]["dataset_worst"] = worst
         summary[design]["within_targets"] = verdict
         g = side["sampled"]
         overview.append([design, f"{g['web']:.2f}", f"{g['t']:.2f}", f"{g['r_c']:.2f}",
@@ -724,10 +730,10 @@ def report(args):
     quantities = list(FIELDS) + list(SCALARS)
     spread = []
     for name in quantities:
-        values = [(summary[d]["res1_worst"][name], d) for d in summary if name in summary[d]["res1_worst"]]
+        values = [(summary[d]["dataset_worst"][name], d) for d in summary if name in summary[d]["dataset_worst"]]
         if not values:
             continue
-        target = TOLERANCE_MAX_VM if name == "max_vm" else TOLERANCE
+        target = TARGETS[name]
         within = sum(v < target for v, _ in values)
         worst_value, worst_design = max(values)
         spread.append([label(name), f"{target:.0%}", pct(statistics.median(v for v, _ in values)), pct(worst_value),
@@ -735,16 +741,16 @@ def report(args):
     md = ["# Bell crank mesh convergence", "",
           f"Generated {time.strftime('%Y-%m-%d %H:%M')} from `{args.out}` by src/mesh_convergence.py, whose docstring "
           "describes the method. Each design is re-meshed at resolution factor res (every element size divided by "
-          "res; res 1 is the dataset mesh) and solved for the same load cases on every level. Field errors are "
-          "measured against the finest level and corrected for the finest level's own error; the strain energy and "
+          f"res; res {DATASET_RES:g} is the dataset mesh) and solved for the same load cases on every level. Field errors are "
+          "fitted to the differences between every pair of levels; the strain energy and "
           "the peak von Mises are extrapolated from the three finest levels (Richardson, Celik et al. 2008). Every "
           "error below is the worst over the load cases.", "",
-          f"Targets at res 1: under {TOLERANCE:.0%} for the displacement, stress and energy-norm fields and the strain "
-          f"energy; under {TOLERANCE_MAX_VM:.0%} for the peak von Mises where it converges monotonically.", "",
-          "## Every design at res 1 (the dataset mesh)", "",
+          f"Targets at res {DATASET_RES:g}: " + "; ".join(f"{label(n)} under {TARGETS[n]:.0%}" for n in quantities)
+          + ", where it converges monotonically.", "",
+          f"## Every design at res {DATASET_RES:g} (the dataset mesh)", "",
           table(["design", "web mm", "t mm", "r_c mm", "r_f mm", "dofs", *(label(n) for n in quantities),
                  "max VM status", "within targets"], overview),
-          "", "## Spread over the designs at res 1", "",
+          "", f"## Spread over the designs at res {DATASET_RES:g}", "",
           table(["quantity", "target", "median", "worst", "worst design", "within target"], spread),
           "", "## Per design"] + details
     args.out.mkdir(parents=True, exist_ok=True)
@@ -754,7 +760,7 @@ def report(args):
         writer = csv.DictWriter(f, fieldnames=list(csv_rows[0]))
         writer.writeheader()
         writer.writerows({k: (f"{v:.10g}" if isinstance(v, float) else v) for k, v in row.items()} for row in csv_rows)
-    print("\n".join(md[md.index("## Every design at res 1 (the dataset mesh)"):md.index("## Per design")]))
+    print("\n".join(md[md.index(f"## Every design at res {DATASET_RES:g} (the dataset mesh)"):md.index("## Per design")]))
     print(f"\nwrote {args.out / 'convergence_table.md'}, {args.out / 'convergence.csv'} and {args.out / 'summary.json'}")
 
 

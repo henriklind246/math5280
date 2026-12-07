@@ -28,11 +28,19 @@ f_flange = gmsh.model.occ.addBox(0,0,0, t, W, H)
 cylinder = gmsh.model.occ.addCylinder(t, 0, t, 0, W, 0, r_fillet)
 cylinder2 = gmsh.model.occ.addCylinder(t+r_fillet, 0, t+r_fillet, 0, W, 0, r_fillet)
 
+# add a single rib
+# rib = gmsh.model.occ.addBox(t, W * 0.40, t, L*0.60, t * 0.5, H * 0.5)
 
 # join them into one solid using fuse
 bracket, _ = gmsh.model.occ.fuse(
     [(3, e_flange)], [(3, f_flange)]
 )
+
+# join rib with bracket
+# bracket, _ = gmsh.model.occ.fuse(
+#     bracket, [(3, rib)]
+# )
+
 
 # join them all together
 bracket, _ = gmsh.model.occ.fuse(bracket, [(3, cylinder)])

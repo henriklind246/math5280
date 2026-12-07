@@ -2,15 +2,15 @@
 # Submit the mesh convergence study on MSI: the 20 design tasks, then a report job that waits for all of them.
 #
 # ONE-TIME SETUP
-#   1. Copy the project to MSI, without the local environment and data (data/ is not in git). From the laptop:
-#        rsync -a --exclude .pixi --exclude data --exclude '*.bp' ./ <x500>@agate.msi.umn.edu:math5280/
-#   2. Copy the design sidecars the runs read (about 0.4 MB):
-#        ssh <x500>@agate.msi.umn.edu mkdir -p math5280/data/bellcrank_lhs
-#        rsync -a data/bellcrank_lhs/json data/bellcrank_lhs/manifest.csv \
-#              <x500>@agate.msi.umn.edu:math5280/data/bellcrank_lhs/
+#   1. Get the code on MSI with git (clone or pull) into ~/repos/math5280.
+#   2. Copy the design sidecars the runs read (about 0.4 MB). data/ is not in git, so they come from the laptop:
+#        on MSI:      mkdir -p ~/repos/math5280/data/bellcrank_lhs
+#        on the Mac, in the project folder:
+#                     rsync -a data/bellcrank_lhs/json data/bellcrank_lhs/manifest.csv \
+#                           <x500>@agate.msi.umn.edu:repos/math5280/data/bellcrank_lhs/
 #   3. On an MSI login node, install pixi and the environment (linux-64, from pixi.lock):
 #        curl -fsSL https://pixi.sh/install.sh | bash        # then log out and back in
-#        cd ~/math5280 && pixi install
+#        cd ~/repos/math5280 && pixi install
 #
 # SUBMIT (from the project folder on MSI)
 #   bash slurm/submit_mesh_convergence.sh          # all 20 designs

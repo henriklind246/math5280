@@ -25,6 +25,11 @@ cd "${SLURM_SUBMIT_DIR:-.}"
 # serial solver: keep numerical libraries from starting threads of their own
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 
+# Each task compiles DOLFINx's forms into its own cache. In the shared ~/.cache/fenics, tasks that start together
+# wait for whichever one is compiling a form, and DOLFINx gives up after 10 s with a TimeoutError.
+export XDG_CACHE_HOME="${TMPDIR:-/tmp}/xdg_cache_${SLURM_JOB_ID:-$$}"
+mkdir -p "$XDG_CACHE_HOME"
+
 if [ ! -d .pixi/envs/default ]; then
     echo "no pixi environment: run 'pixi install' in $(pwd) on a login node first" >&2
     exit 1

@@ -62,6 +62,7 @@ FILLET_MAX = 0.75   # fillet radius at most this fraction of the boss height, so
 MIN_PIECE = 1.0     # shortest straight edge or boss arc allowed in the pocket outline (avoids sliver edges)
 
 # MESH SIZES at resolution 1 (all sizes are divided by --res)
+DATASET_RES = 2.0   # resolution of the dataset meshes; mesh_convergence.py checks its error targets at this one
 BULK_PER_T = 3      # elements through the plate thickness in the bulk
 N_BORE = 24         # elements around each bore
 N_CURVE = 20        # elements per full circle on other curved faces (pocket corners, outline arcs)
@@ -521,7 +522,7 @@ def main():
     parser.add_argument("--n-raised", type=int, default=50)
     parser.add_argument("--seed", type=int, default=5280)
     parser.add_argument("--mesh-per-variant", type=int, default=12, help="mesh the first N valid designs of each variant")
-    parser.add_argument("--res", type=float, default=1.0, help="mesh resolution factor (2 halves every element size)")
+    parser.add_argument("--res", type=float, default=DATASET_RES, help="mesh resolution factor (2 halves every element size)")
     parser.add_argument("--out", type=Path, default=Path(__file__).parent.parent / "data" / "bellcrank_lhs")
     args = parser.parse_args()
     for sub in ("step", "json", "msh"):
