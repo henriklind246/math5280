@@ -227,3 +227,6 @@ __marimo__/
 *.h5
 *.xdmf
 *.bp
+
+# generated datasets (regenerate with the scripts in src/)
+data/
