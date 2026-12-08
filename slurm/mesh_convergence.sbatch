@@ -4,10 +4,12 @@
 # another (res 0.71 to 2.83), compares the fields and writes data/bellcrank_convergence/<design>/.
 # Submit with slurm/submit_mesh_convergence.sh, which also queues the final report; see that file for setup.
 #
-# Sizing, from the local runs: the largest level (raised design, res 2.83) is about 3.5 M dofs and 8 GB, and a
-# design takes under an hour. The watchdog (--max-rss-gb) stops a level before Slurm's memory limit is reached,
-# so an oversized level is skipped and reported, not killed with the whole task. The time limit is about twice
-# the estimate for the slowest design; a task that hits it keeps its finished levels, and resubmitting it resumes.
+# Sizing, measured on MSI (2026-12-07): flat designs take 15-20 min and peak at 4 GB; raised designs reach 4.6 M
+# dofs and 11 GB at res 2.83, and their solves run up to 2.5 times slower on some msismall nodes, so a raised
+# design can take 2-3 hours (three did not finish within the earlier 2 hour limit). The watchdog (--max-rss-gb)
+# stops a level before Slurm's memory limit is reached, so an oversized level is skipped and reported, not killed
+# with the whole task.
+# A task that hits the time limit keeps its finished levels, and resubmitting it resumes.
 #
 #SBATCH --job-name=mesh_conv
 #SBATCH --partition=msismall
@@ -16,7 +18,7 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=32g
-#SBATCH --time=02:00:00
+#SBATCH --time=04:00:00
 #SBATCH --output=data/slurm_logs/%x_%A_%a.out
 
 set -euo pipefail
