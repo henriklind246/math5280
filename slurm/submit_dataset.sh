@@ -23,14 +23,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # 315 flat designs, because about 4% of them are rejected as infeasible (raised designs rarely are): about 600
-# geometries in all. OUT must not be data/bellcrank_lhs, the 100-design set that the convergence study reads.
-OUT=data/bellcrank_600
+# geometries in all.
+# OUT is in MSI's global scratch: the dataset (about 100 GB) does not fit in the home directory's quota. MSI deletes
+# files there that have not changed for about 30 days, so copy the finished dataset to permanent storage.
+OUT=/scratch.global/$USER/bellcrank_600
 N_FLAT=315
 N_RAISED=300
 N_TASKS=40
 
 stage=${1:-all}
-mkdir -p data/slurm_logs   # Slurm does not create the log folder itself
+mkdir -p data/slurm_logs "$OUT"   # Slurm does not create the log folder itself
 
 case "$stage" in
     all)
