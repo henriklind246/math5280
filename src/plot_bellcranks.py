@@ -19,9 +19,10 @@ import numpy as np
 from matplotlib.patches import Circle, Patch, PathPatch
 from matplotlib.path import Path as MplPath
 
-# colours: categorical slots 1-2 of the reference palette (validated for colour-vision deficiency)
-SURFACE, INK, INK_2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
-COLOURS = {"flat": "#2a78d6", "raised": "#eb6834"}
+# colours: categorical slots 1-2 of the reference palette (validated for colour-vision deficiency) and its chart
+# chrome; plot_dataset.py uses the same
+SURFACE, INK, INK_2, GRID, AXIS = "#ffffff", "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+COLOURS = {"flat": "#257de0", "raised": "#f47230"}
 LABELS = {"flat": "Flat plate", "raised": "Raised bosses"}
 
 # sampled parameters in plotting order, with their display names and units
